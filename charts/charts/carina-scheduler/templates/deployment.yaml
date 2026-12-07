@@ -37,6 +37,10 @@ spec:
           args:
           - --config=/etc/kube/scheduler-config.yaml
           - --v=3
+          {{- if semverCompare "<1.37-0" .Capabilities.KubeVersion.Version }}
+          # GA in the 1.37 scheduler but its v1 API isn't served by older clusters
+          - --feature-gates=DRADeviceTaintRules=false
+          {{- end }}
           volumeMounts:
             - name: scheduler-config
               mountPath: /etc/kube/

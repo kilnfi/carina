@@ -131,6 +131,8 @@ spec:
           args:
             - --config=/etc/kube/scheduler-config.yaml
             - --v=3
+            # GA in 1.37 but its v1 API isn't served by <=1.36 clusters
+            - --feature-gates=DRADeviceTaintRules=false
           resources:
             requests:
               memory: "64Mi"
