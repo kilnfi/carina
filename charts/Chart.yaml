@@ -2,7 +2,7 @@ apiVersion: v2
 name: carina-csi-driver
 description: A Helm chart for carina-csi-driver;Carina is a standard kubernetes CSI plugin. Users can use standard kubernetes storage resources like storageclass/PVC/PV to request storage media.
 type: application
-version: 0.16.0
+version: 0.16.1
 appVersion: "0.16.0"
 maintainers:
     - name: Kiln
@@ -10,7 +10,7 @@ maintainers:
       url: https://kiln.fi
 dependencies:
   - name: carina-scheduler
-    version: "0.16.0"
+    version: "0.16.1"
     condition: carina-scheduler.enabled
 
 home: https://github.com/carina-io/carina.git

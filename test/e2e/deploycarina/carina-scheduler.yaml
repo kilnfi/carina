@@ -48,6 +48,13 @@ rules:
   - apiGroups: ["carina.storage.io"]
     resources: ["logicvolumes", "logicvolumes/status", "nodestorageresources", "nodestorageresources/status"]
     verbs: ["get", "list", "watch"]
+  # DRA, watched by the 1.37 scheduler
+  - apiGroups: ["resource.k8s.io"]
+    resources: ["deviceclasses", "resourceclaims", "resourceslices", "devicetaintrules"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["resource.k8s.io"]
+    resources: ["resourceclaims/status"]
+    verbs: ["patch", "update"]
 
 ---
 apiVersion: v1
@@ -124,6 +131,8 @@ spec:
           args:
             - --config=/etc/kube/scheduler-config.yaml
             - --v=3
+            # GA in 1.37 but its v1 API isn't served by <=1.36 clusters
+            - --feature-gates=DRADeviceTaintRules=false
           resources:
             requests:
               memory: "64Mi"
