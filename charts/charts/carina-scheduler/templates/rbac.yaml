@@ -15,6 +15,10 @@ rules:
   - apiGroups: ["carina.storage.io"]
     resources: ["logicvolumes", "nodestorageresources"]
     verbs: ["get", "list", "watch"]
+  # The 1.37 scheduler watches DRA device taints, which the cluster's system:kube-scheduler role doesn't grant
+  - apiGroups: ["resource.k8s.io"]
+    resources: ["devicetaintrules"]
+    verbs: ["get", "list", "watch"]
 
 ---
 kind: ClusterRoleBinding

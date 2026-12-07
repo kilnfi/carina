@@ -48,6 +48,13 @@ rules:
   - apiGroups: ["carina.storage.io"]
     resources: ["logicvolumes", "logicvolumes/status", "nodestorageresources", "nodestorageresources/status"]
     verbs: ["get", "list", "watch"]
+  # DRA, watched by the 1.37 scheduler
+  - apiGroups: ["resource.k8s.io"]
+    resources: ["deviceclasses", "resourceclaims", "resourceslices", "devicetaintrules"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["resource.k8s.io"]
+    resources: ["resourceclaims/status"]
+    verbs: ["patch", "update"]
 
 ---
 apiVersion: v1
