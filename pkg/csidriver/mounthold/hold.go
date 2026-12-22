@@ -92,7 +92,7 @@ func (h *MountHold) Reuse(volumeID, device, target, fsType string, options []str
 			return false, errors.Join(err, umountErr)
 		}
 	}
-	log.Warnf("cannot reuse the held mount of volume %s, mounting it again: %v", volumeID, err)
+	log.Warnf("held mount of volume %s not reused, doing a normal mount instead (expected if the volume is or was mounted read-only): %v", volumeID, err)
 	return false, h.Drop(volumeID)
 }
 
