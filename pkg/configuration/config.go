@@ -152,6 +152,11 @@ func DiskScanInterval() int64 {
 	return diskScanInterval
 }
 
+// MountHoldSeconds is how long an LVM filesystem stays mounted after its pod stops, 0 disables it
+func MountHoldSeconds() int64 {
+	return max(GlobalConfig.GetInt64("mountHoldSeconds"), 0)
+}
+
 // SchedulerStrategy pv调度策略binpack/spreadout，默认为binpack
 func SchedulerStrategy() string {
 	schedulerStrategy := GlobalConfig.GetString("schedulerStrategy")

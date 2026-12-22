@@ -22,10 +22,12 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	mountutil "k8s.io/mount-utils"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/carina-io/carina/pkg/configuration"
+	"github.com/carina-io/carina/pkg/csidriver/mounthold"
 	"github.com/carina-io/carina/pkg/devicemanager/bcache"
 	"github.com/carina-io/carina/pkg/devicemanager/lvmd"
 	"github.com/carina-io/carina/pkg/devicemanager/partition"
@@ -59,20 +61,23 @@ type DeviceManager struct {
 	//磁盘以及分区操作
 	Partition     partition.LocalPartition
 	Host          hostpath.HostPath
+	MountHold     *mounthold.MountHold
 	NodeName      string
 	noticeUpdates []chan *VolumeEvent
 }
 
-func NewDeviceManager(nodeName string, cache cache.Cache, client client.Client) *DeviceManager {
+func NewDeviceManager(nodeName string, cache cache.Cache, client client.Client, mountHoldDir string) *DeviceManager {
 	executor := &exec.CommandExecutor{}
 	mutex := mutx.NewGlobalLocks()
+	mountHold := mounthold.New(mountHoldDir, mountutil.New(""))
 
 	dm := DeviceManager{
 		Cache:         cache,
 		Client:        client,
-		VolumeManager: &volume.LocalVolumeImplement{Mutex: mutex, Lv: &lvmd.Lvm2Implement{Executor: executor}, Bcache: &bcache.BcacheImplement{Executor: executor}},
+		VolumeManager: &volume.LocalVolumeImplement{Mutex: mutex, MountHold: mountHold, Lv: &lvmd.Lvm2Implement{Executor: executor}, Bcache: &bcache.BcacheImplement{Executor: executor}},
 		Partition:     &partition.LocalPartitionImplement{Mutex: mutex, CacheParttionNum: make(map[string]uint), Executor: executor},
 		Host:          &hostpath.LocalHostImplement{Mutex: mutex},
+		MountHold:     mountHold,
 		NodeName:      nodeName,
 		noticeUpdates: []chan *VolumeEvent{},
 	}
