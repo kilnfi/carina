@@ -602,7 +602,8 @@ func (s *nodeService) NodeUnpublishVolume(ctx context.Context, req *csi.NodeUnpu
 }
 
 // cleanupDeletedVolume unpublishes a volume whose LogicVolume no longer exists, as CSI requires unpublish to be idempotent.
-// CleanupMountPoint only removes an empty directory, so leftover data makes it fail instead of being deleted.
+// CleanupMountPoint unmounts the target if needed, whatever the volume contains, then removes the mount directory.
+// That removal is not recursive: files left in the unmounted directory make it fail instead of being deleted.
 func (s *nodeService) cleanupDeletedVolume(volID, target string) error {
 	if err := mountutil.CleanupMountPoint(target, s.mounter, true); err != nil {
 		return err
