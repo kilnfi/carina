@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	mountutil "k8s.io/mount-utils"
@@ -43,20 +44,30 @@ func (h *MountHold) path(volumeID string) string {
 // isHeld reads the mount table only: a stat fails when the held filesystem is broken.
 func (h *MountHold) isHeld(volumeID string) (bool, error) {
 	mounts, err := h.mounter.List()
-	if err != nil {
-		return false, err
-	}
-	for _, m := range mounts {
-		if m.Path == h.path(volumeID) {
-			return true, nil
-		}
-	}
-	return false, nil
+	return slices.ContainsFunc(mounts, func(m mountutil.MountPoint) bool {
+		return m.Path == h.path(volumeID)
+	}), err
+}
+
+func (h *MountHold) isReadOnly(target string) (bool, error) {
+	mounts, err := h.mounter.List()
+	return slices.ContainsFunc(mounts, func(m mountutil.MountPoint) bool {
+		return m.Path == target && slices.Contains(m.Opts, "ro")
+	}), err
 }
 
 // Hold keeps the filesystem mounted on target alive after target is unmounted.
+// It does nothing for a read-only mount, which Reuse could not use.
 func (h *MountHold) Hold(volumeID, target string) error {
 	path := h.path(volumeID)
+	readOnly, err := h.isReadOnly(target)
+	if err != nil {
+		return err
+	}
+	if readOnly {
+		log.Infof("volume %s is mounted read-only, its mount is not held", volumeID)
+		return nil
+	}
 	held, err := h.isHeld(volumeID)
 	if err != nil {
 		return err
@@ -81,6 +92,12 @@ func (h *MountHold) Reuse(volumeID, device, target, fsType string, options []str
 		return false, err
 	}
 
+	// The kernel refuses to mount a filesystem read-only while it is held read-write
+	if slices.Contains(options, "ro") {
+		log.Infof("volume %s is now read-only, dropping its held mount", volumeID)
+		return false, h.Drop(volumeID)
+	}
+
 	// Not FormatAndMount: fsck must not run on a live filesystem.
 	err = h.mounter.Mount(device, target, fsType, options)
 	if err == nil {
@@ -92,7 +109,7 @@ func (h *MountHold) Reuse(volumeID, device, target, fsType string, options []str
 			return false, errors.Join(err, umountErr)
 		}
 	}
-	log.Warnf("held mount of volume %s not reused, doing a normal mount instead (expected if the volume is or was mounted read-only): %v", volumeID, err)
+	log.Warnf("held mount of volume %s not reused, doing a normal mount instead: %v", volumeID, err)
 	return false, h.Drop(volumeID)
 }
 

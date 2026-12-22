@@ -70,14 +70,14 @@ func TestRealFilesystems(t *testing.T) {
 			require.FileExists(t, file)
 			require.Contains(t, run(t, "findmnt", "-n", "-o", "OPTIONS", target), "noatime")
 
-			// Read-only after read-write, then the reverse, need a real unmount
+			// Read-only after read-write needs a real unmount, and a read-only mount is not held
 			stop()
 			require.False(t, reuse("ro"))
 			require.False(t, alive())
 			require.NoError(t, mounter.Mount(device, target, fsType, []string{"ro"}))
 			stop()
-			require.False(t, reuse())
 			require.False(t, alive())
+			require.False(t, reuse())
 			require.NoError(t, mounter.Mount(device, target, fsType, nil))
 
 			// A filesystem that was shut down while held is mounted again, and works

@@ -71,12 +71,31 @@ func TestReuse(t *testing.T) {
 	requireHeld(t, h, true)
 }
 
+func TestReadOnlyIsNeitherHeldNorReused(t *testing.T) {
+	h, mounter, target := newTestHold(t)
+	require.NoError(t, h.Hold(testVolume, target))
+	require.NoError(t, mounter.Unmount(target))
+
+	mounter.ResetLog()
+	reused, err := h.Reuse(testVolume, testDevice, target, "ext4", []string{"ro"})
+	require.NoError(t, err)
+	require.False(t, reused)
+	requireHeld(t, h, false)
+	for _, action := range mounter.GetLog() {
+		require.NotEqual(t, mountutil.FakeActionMount, action.Action, "a mount that must fail is not tried")
+	}
+
+	require.NoError(t, mounter.Mount(testDevice, target, "ext4", []string{"ro"}))
+	require.NoError(t, h.Hold(testVolume, target))
+	requireHeld(t, h, false)
+}
+
 func TestReuseFallsBackWhenTargetIsNotWritable(t *testing.T) {
 	h, mounter, target := newTestHold(t)
 	require.NoError(t, h.Hold(testVolume, target))
 	require.NoError(t, mounter.Unmount(target))
 
-	// chmod fails on the missing directory, like on a read-only or broken filesystem
+	// chmod fails on the missing directory, like on a broken filesystem
 	require.NoError(t, os.Remove(target))
 	reused, err := h.Reuse(testVolume, testDevice, target, "ext4", nil)
 	require.NoError(t, err)
