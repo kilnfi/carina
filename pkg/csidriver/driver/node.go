@@ -523,6 +523,13 @@ func (s *nodeService) NodeUnpublishVolume(ctx context.Context, req *csi.NodeUnpu
 	defer s.mutex.Release(volID)
 
 	lvr, err := s.k8sLVService.GetLogicVolumeByVolumeId(ctx, volID)
+	if errors.Is(err, k8s.ErrVolumeNotFound) {
+		log.Warnf("LogicVolume of volume %s is already deleted, cleaning up %s", volID, target)
+		if err := s.cleanupDeletedVolume(volID, target); err != nil {
+			return nil, status.Errorf(codes.Internal, "cleanup failed for %s: error=%v", target, err)
+		}
+		return &csi.NodeUnpublishVolumeResponse{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -592,6 +599,19 @@ func (s *nodeService) NodeUnpublishVolume(ctx context.Context, req *csi.NodeUnpu
 		return s.nodeUnpublishBlockCacheVolume(req, device, backendDevice)
 	}
 	return s.nodeUnpublishBlockVolume(req, device)
+}
+
+// cleanupDeletedVolume unpublishes a volume whose LogicVolume no longer exists, as CSI requires unpublish to be idempotent.
+// CleanupMountPoint unmounts the target if needed, whatever the volume contains, then removes the mount directory.
+// That removal is not recursive: files left in the unmounted directory make it fail instead of being deleted.
+func (s *nodeService) cleanupDeletedVolume(volID, target string) error {
+	if err := mountutil.CleanupMountPoint(target, s.mounter, true); err != nil {
+		return err
+	}
+	if err := os.Remove(filepath.Join(DeviceDirectory, volID)); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }
 
 func (s *nodeService) nodeUnpublishFilesystemVolume(req *csi.NodeUnpublishVolumeRequest, device string, deviceType string) (*csi.NodeUnpublishVolumeResponse, error) {
