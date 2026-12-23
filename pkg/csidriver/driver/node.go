@@ -57,7 +57,7 @@ func NewNodeService(dm *deviceManager.DeviceManager, service *k8s.LogicVolumeSer
 	return &nodeService{
 		dm:           dm,
 		k8sLVService: service,
-		mutex:        mutx.NewGlobalLocks(),
+		mutex:        dm.MountHold.Locks,
 		mounter: mountutil.SafeFormatAndMount{
 			Interface: mountutil.New(""),
 			Exec:      utilexec.New(),
@@ -309,6 +309,11 @@ func (s *nodeService) nodePublishLvmFilesystemVolume(req *csi.NodePublishVolumeR
 		mountOptions = append(mountOptions, "nouuid")
 	}
 
+	// IsMounted fails if any mount of the device is broken
+	if err := s.dm.MountHold.DropBroken(req.GetVolumeId()); err != nil {
+		return nil, status.Errorf(codes.Internal, "drop broken held mount failed: volume=%s, error=%v", req.GetVolumeId(), err)
+	}
+
 	mounted, err := filesystem.IsMounted(device, req.GetTargetPath())
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "mount check failed: target=%s, error=%v", req.GetTargetPath(), err)
@@ -316,12 +321,23 @@ func (s *nodeService) nodePublishLvmFilesystemVolume(req *csi.NodePublishVolumeR
 
 	if !mounted {
 		log.Infof("mount %s %s %s %s", device, req.GetTargetPath(), mountOption.FsType, strings.Join(mountOptions, ","))
-		if err := s.mounter.FormatAndMount(device, req.GetTargetPath(), mountOption.FsType, mountOptions); err != nil {
-			return nil, status.Errorf(codes.Internal, "mount failed: volume=%s, error=%v", req.GetVolumeId(), err)
+		reused, err := s.dm.MountHold.Reuse(req.GetVolumeId(), device, req.GetTargetPath(), mountOption.FsType, mountOptions)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "reuse held mount failed: volume=%s, error=%v", req.GetVolumeId(), err)
 		}
-		if err := os.Chmod(req.GetTargetPath(), 0777|os.ModeSetgid); err != nil {
-			return nil, status.Errorf(codes.Internal, "chmod 2777 failed: target=%s, error=%v", req.GetTargetPath(), err)
+		if !reused {
+			if err := s.mounter.FormatAndMount(device, req.GetTargetPath(), mountOption.FsType, mountOptions); err != nil {
+				return nil, status.Errorf(codes.Internal, "mount failed: volume=%s, error=%v", req.GetVolumeId(), err)
+			}
+			if err := os.Chmod(req.GetTargetPath(), 0777|os.ModeSetgid); err != nil {
+				return nil, status.Errorf(codes.Internal, "chmod 2777 failed: target=%s, error=%v", req.GetTargetPath(), err)
+			}
 		}
+	}
+
+	// The target now keeps the filesystem alive. If this fails, the sweep drops it later.
+	if err := s.dm.MountHold.Drop(req.GetVolumeId()); err != nil {
+		log.Warnf("drop held mount of volume %s failed: %v", req.GetVolumeId(), err)
 	}
 
 	log.Info("NodePublishVolume(fs) succeeded",
@@ -621,6 +637,11 @@ func (s *nodeService) nodeUnpublishFilesystemVolume(req *csi.NodeUnpublishVolume
 		return nil, status.Errorf(codes.Internal, "mount check failed: target=%s, error=%v", target, err)
 	}
 	if mounted {
+		if deviceType == carina.LvmVolumeType && configuration.MountHoldSeconds() > 0 {
+			if err := s.dm.MountHold.Hold(req.GetVolumeId(), target); err != nil {
+				log.Warnf("cannot hold the mount of volume %s, unmounting it now: %v", req.GetVolumeId(), err)
+			}
+		}
 		if err = s.mounter.Unmount(target); err != nil {
 			return nil, status.Errorf(codes.Internal, "unmount failed for %s: error=%v", target, err)
 		}

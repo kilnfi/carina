@@ -22,6 +22,7 @@ import (
 	"github.com/anuvu/disko/linux"
 	"github.com/carina-io/carina"
 	carinav1 "github.com/carina-io/carina/api/v1"
+	"github.com/carina-io/carina/pkg/configuration"
 	deviceManager "github.com/carina-io/carina/pkg/devicemanager"
 	"github.com/carina-io/carina/utils"
 	"github.com/carina-io/carina/utils/log"
@@ -64,6 +65,7 @@ func (t *troubleShoot) Start(ctx context.Context) error {
 	for {
 		select {
 		case <-ticker.C:
+			t.dm.MountHold.Sweep(time.Duration(configuration.MountHoldSeconds()) * time.Second)
 			log.Info("Volume consistency check...")
 			t.cleanupOrphanVolume()
 			t.cleanupOrphanPartition()

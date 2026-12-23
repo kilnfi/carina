@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/carina-io/carina/pkg/configuration"
+	"github.com/carina-io/carina/pkg/csidriver/mounthold"
 	deviceManager "github.com/carina-io/carina/pkg/devicemanager"
 )
 
@@ -90,7 +91,7 @@ func TestDeviceManager(t *testing.T) {
 	initDevice()
 	defer cleanLoopback(loops, names)
 
-	dm := deviceManager.NewDeviceManager("localhost", nil, nil)
+	dm := deviceManager.NewDeviceManager("localhost", nil, nil, mounthold.DefaultDir)
 	dc := &deviceCheck{dm: dm}
 	defer func() {
 		// 清理volumex

@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/carina-io/carina/pkg/csidriver/mounthold"
 	deviceManager "github.com/carina-io/carina/pkg/devicemanager"
 	"github.com/labstack/echo/v4"
 )
@@ -30,7 +31,7 @@ var stopChan chan struct{}
 func init() {
 	stopChan = make(chan struct{})
 
-	dm = deviceManager.NewDeviceManager("localhost", nil, nil)
+	dm = deviceManager.NewDeviceManager("localhost", nil, nil, mounthold.DefaultDir)
 }
 
 func Start(c echo.Context) error {

@@ -95,7 +95,7 @@ func subMain() error {
 	}
 
 	// 初始化磁盘管理服务
-	dm := deviceManager.NewDeviceManager(nodeName, mgr.GetCache(), mgr.GetClient())
+	dm := deviceManager.NewDeviceManager(nodeName, mgr.GetCache(), mgr.GetClient(), config.mountHoldDir)
 
 	// pod io controller
 	podIOController := controllers.NewPodIOReconciler(

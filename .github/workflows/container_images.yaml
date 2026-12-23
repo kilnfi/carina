@@ -23,6 +23,19 @@ permissions:
   packages: write
 
 jobs:
+  mount-hold:
+    name: Test mount hold
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Test with real ext4 and xfs filesystems
+        run: |
+          sudo apt-get install -y xfsprogs
+          go test -c -o mounthold.test ./pkg/csidriver/mounthold
+          sudo ./mounthold.test -test.v
   images:
     name: >-
       ${{ case(
@@ -100,7 +113,12 @@ jobs:
 
           # Create a 50G loopback device inside carina-node to simulate a disk
           kubectl wait pod -n carina -l app=csi-carina-node --for=condition=ready --timeout=120s
-          kubectl exec -t -n carina -c csi-carina-node ds/csi-carina-node -- sh -c "truncate -s 50G /tmp/disk.device && losetup /dev/loop2 /tmp/disk.device && pvcreate /dev/loop2"
+          kubectl exec -t -n carina -c csi-carina-node ds/csi-carina-node -- sh -c "truncate -s 50G /var/lib/kubelet/plugins/disk.device && losetup /dev/loop2 /var/lib/kubelet/plugins/disk.device && pvcreate /dev/loop2"
+          # Disks are scanned at startup
+          kubectl rollout restart -n carina ds/csi-carina-node
+          kubectl rollout status -n carina ds/csi-carina-node --timeout=120s
 
           # Run the helm test — creates a PVC and a pod that uses carina storage.
           helm test -n carina carina-csi-driver
+
+          ./test/e2e/mount-hold.sh

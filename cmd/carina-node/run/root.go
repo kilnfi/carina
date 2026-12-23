@@ -20,6 +20,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/carina-io/carina"
+	"github.com/carina-io/carina/pkg/csidriver/mounthold"
 	"github.com/spf13/cobra"
 	"k8s.io/klog/v2"
 	"os"
@@ -27,9 +28,10 @@ import (
 )
 
 var config struct {
-	csiSocket   string
-	metricsAddr string
-	zapOpts     zap.Options
+	csiSocket    string
+	metricsAddr  string
+	mountHoldDir string
+	zapOpts      zap.Options
 }
 
 var rootCmd = &cobra.Command{
@@ -61,6 +63,7 @@ func init() {
 	fs := rootCmd.Flags()
 	fs.StringVar(&config.csiSocket, "csi-address", carina.DefaultCSISocket, "UNIX domain socket filename for CSI")
 	fs.StringVar(&config.metricsAddr, "metrics-addr", ":8080", "Listen address for metrics")
+	fs.StringVar(&config.mountHoldDir, "mount-hold-dir", mounthold.DefaultDir, "Directory of the mounts kept after their pod stops, on a volume with Bidirectional propagation")
 
 	goflags := flag.NewFlagSet("klog", flag.ExitOnError)
 	klog.InitFlags(goflags)
