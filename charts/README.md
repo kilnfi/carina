@@ -25,7 +25,7 @@ helm repo update
 
 ---
 
-## Carina Disk CSI Driver V0.9.0
+## Carina Disk CSI Driver
 
 ### install a specific version
 
@@ -116,5 +116,5 @@ The following table lists the configurable parameters of the latest  Disk CSI Dr
 #### storageClass
 
 ```console
- kubectl --namespace={{ .Release.Namespace }} get sc 
+ kubectl --namespace={{ .Release.Namespace }} get sc
 ```
