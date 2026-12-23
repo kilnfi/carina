@@ -160,6 +160,9 @@ webhook:
 config:
   schedulerStrategy: spreadout
   diskScanInterval: 300
+  # Seconds an LVM filesystem stays mounted after its pod stops, so that a pod restarted
+  # on the same node reuses the page cache. 0 unmounts it immediately.
+  mountHoldSeconds: 0
   diskSelector:
   - name: "carina-vg-ssd"
     re: ["loop2+"]

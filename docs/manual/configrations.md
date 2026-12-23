@@ -8,6 +8,7 @@
 | `diskSelector.policy`           |Yes     |Disk group name matching policy                             |                     |                     |
 | `diskSelector.nodeLabel`        |Yes     |Disk group name matching node label                     |                     |                     |
 | `diskScanInterval`              |Yes     |Disk scan interval, 0 to close the local disk scanning         |                     |                     |
+| `mountHoldSeconds`              |No      |Seconds an LVM filesystem volume stays mounted after its pod stops, so that a pod restarted on the same node starts faster. Checked every 10 minutes. 0 unmounts immediately. Set it to 0 and wait for the held mounts to be dropped before rolling back to a version without this setting. While a volume is held, changes to filesystem-wide mount options such as `discard` are not applied |                     |`0`                  |
 | `schedulerStrategy`             |Yes     |Disk group name scheduling policies : binpack select the disk capacity for PV just met requests. storage node, spreadout of the most select the remaining disk capacity for PV nodes  | `binpack`，`spreadout`  | `spreadout` |
 
 #### example
@@ -29,6 +30,7 @@ config.json: |-
         }
       ],
       "diskScanInterval": "300",
+      "mountHoldSeconds": 3600,
       "schedulerStrategy": "spreadout"
     }
 ```

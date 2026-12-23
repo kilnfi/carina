@@ -26,6 +26,7 @@ import (
 
 	"github.com/carina-io/carina/api"
 
+	"github.com/carina-io/carina/pkg/csidriver/mounthold"
 	"github.com/carina-io/carina/pkg/devicemanager/bcache"
 	"github.com/carina-io/carina/pkg/devicemanager/lvmd"
 	"github.com/carina-io/carina/pkg/devicemanager/types"
@@ -43,6 +44,8 @@ type LocalVolumeImplement struct {
 	Lv     lvmd.Lvm2
 	Bcache bcache.Bcache
 	Mutex  *mutx.GlobalLocks
+	// MountHold holds the filesystems that must be unmounted before their volume is removed
+	MountHold *mounthold.MountHold
 }
 
 func (v *LocalVolumeImplement) CreateVolume(lvName, vgName string, size, ratio uint64) error {
@@ -80,16 +83,21 @@ func (v *LocalVolumeImplement) CreateVolume(lvName, vgName string, size, ratio u
 }
 
 func (v *LocalVolumeImplement) DeleteVolume(lvName, vgName string) error {
+	name := lvName
+	if !strings.HasPrefix(lvName, carina.VolumePrefix) {
+		name = carina.VolumePrefix + lvName
+	}
+	// Before taking the global mutex, because this unmount can be slow.
+	if err := v.MountHold.Release(name); err != nil {
+		log.Errorf("release held mount failed %s/%s %s", vgName, lvName, err.Error())
+		return err
+	}
+
 	if !v.Mutex.TryAcquire(VOLUMEMUTEX) {
 		log.Info("wait other task release mutex, please retry...")
 		return errors.New("get global mutex failed")
 	}
 	defer v.Mutex.Release(VOLUMEMUTEX)
-
-	name := lvName
-	if !strings.HasPrefix(lvName, carina.VolumePrefix) {
-		name = carina.VolumePrefix + lvName
-	}
 
 	lvInfo, err := v.Lv.LVDisplay(name, vgName)
 	if err != nil && strings.Contains(err.Error(), "not found") {
