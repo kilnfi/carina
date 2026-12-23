@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'charts/Chart.yaml'
+  workflow_dispatch:
 
 defaults:
   run:
