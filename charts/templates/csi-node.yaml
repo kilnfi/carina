@@ -19,6 +19,8 @@ spec:
 {{- with .Values.node.podLabels }}
 {{ toYaml . | indent 8 }}
 {{- end }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/csi-config-map.yaml") . | sha256sum }}
     spec:
       {{- if .Values.imagePullSecrets }}
       imagePullSecrets:
